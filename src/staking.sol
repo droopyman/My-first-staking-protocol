@@ -2,12 +2,8 @@
 pragma solidity 0.8.20;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {
-    SafeERC20
-} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {
-    ReentrancyGuard
-} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 import {IDUSD} from "./interfaces/IDusd.sol";
 import {IRewardDistributor} from "./interfaces/IRewardDistributor.sol";
@@ -51,18 +47,8 @@ contract StakingPool is ReentrancyGuard, AccessControl {
     // Events
     // -------------------------------------------------------------------------
 
-    event Staked(
-        address indexed user,
-        uint256 amount,
-        uint256 sharesIssued,
-        uint256 stakedAt
-    );
-    event Unstaked(
-        address indexed user,
-        uint256 shares,
-        uint256 amount,
-        uint256 unlocksAt
-    );
+    event Staked(address indexed user, uint256 amount, uint256 sharesIssued, uint256 stakedAt);
+    event Unstaked(address indexed user, uint256 shares, uint256 amount, uint256 unlocksAt);
     event Withdrawn(address indexed user, uint256 amount);
     event LockPeriodUpdated(uint256 oldPeriod, uint256 newPeriod);
     event ManagerTransfer(address indexed to, uint256 amount);
@@ -136,11 +122,10 @@ contract StakingPool is ReentrancyGuard, AccessControl {
     /// @dev    Called immediately after RewardDistributor is deployed.
     ///         The one-time enforcement means this effectively becomes immutable
     ///         after the deploy script runs — no future admin can swap it out.
-    function setRewardDistributor(
-        IRewardDistributor _rewardDistributor
-    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (address(rewardDistributor) != address(0))
+    function setRewardDistributor(IRewardDistributor _rewardDistributor) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (address(rewardDistributor) != address(0)) {
             revert RewardDistributorAlreadySet();
+        }
         if (address(_rewardDistributor) == address(0)) revert ZeroAddress();
         rewardDistributor = _rewardDistributor;
         emit RewardDistributorSet(address(_rewardDistributor));
@@ -161,8 +146,9 @@ contract StakingPool is ReentrancyGuard, AccessControl {
     ///         existing stakers.
     function stake(uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
-        if (address(rewardDistributor) == address(0))
+        if (address(rewardDistributor) == address(0)) {
             revert RewardDistributorNotSet();
+        }
 
         // REWARD SNAPSHOT — must fire before shares change
         rewardDistributor.updateReward(msg.sender);
@@ -191,8 +177,9 @@ contract StakingPool is ReentrancyGuard, AccessControl {
     ///         Queued tokens unlock after lockPeriod.
     function unstake(uint256 shares) external nonReentrant {
         if (shares == 0) revert ZeroAmount();
-        if (address(rewardDistributor) == address(0))
+        if (address(rewardDistributor) == address(0)) {
             revert RewardDistributorNotSet();
+        }
         if (sharesOf[msg.sender] < shares) {
             revert InsufficientShares(shares, sharesOf[msg.sender]);
         }
@@ -248,10 +235,7 @@ contract StakingPool is ReentrancyGuard, AccessControl {
     /// @notice Transfer staking tokens to an external address (e.g. strategy).
     ///         totalStaked is NOT decremented — tokens assumed to return.
     ///         If this is a permanent transfer, handle accounting externally.
-    function managerTransfer(
-        address to,
-        uint256 amount
-    ) external onlyRole(MANAGER_ROLE) nonReentrant {
+    function managerTransfer(address to, uint256 amount) external onlyRole(MANAGER_ROLE) nonReentrant {
         if (to == address(0)) revert ZeroAddress();
         if (amount == 0) revert ZeroAmount();
         stakingToken.safeTransfer(to, amount);
@@ -262,9 +246,7 @@ contract StakingPool is ReentrancyGuard, AccessControl {
     // Admin
     // -------------------------------------------------------------------------
 
-    function setLockPeriod(
-        uint256 newPeriod
-    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+    function setLockPeriod(uint256 newPeriod) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (newPeriod > MAX_LOCK_PERIOD) {
             revert LockPeriodTooLong(newPeriod, MAX_LOCK_PERIOD);
         }
@@ -277,15 +259,11 @@ contract StakingPool is ReentrancyGuard, AccessControl {
     // -------------------------------------------------------------------------
 
     function _convertToShares(uint256 assets) internal view returns (uint256) {
-        return
-            (assets * (totalShares + VIRTUAL_SHARES)) /
-            (totalStaked + VIRTUAL_ASSETS);
+        return (assets * (totalShares + VIRTUAL_SHARES)) / (totalStaked + VIRTUAL_ASSETS);
     }
 
     function _convertToAssets(uint256 shares) internal view returns (uint256) {
-        return
-            (shares * (totalStaked + VIRTUAL_ASSETS)) /
-            (totalShares + VIRTUAL_SHARES);
+        return (shares * (totalStaked + VIRTUAL_ASSETS)) / (totalShares + VIRTUAL_SHARES);
     }
 
     // -------------------------------------------------------------------------
