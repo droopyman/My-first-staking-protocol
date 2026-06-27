@@ -62,46 +62,46 @@ contract MockStakingPool is IStakingPool {
     function recoverStakingTokens() external override {}
 }
 
-contract RewardDistributorTest is Test {
-    ERC20Mock internal stakingToken;
-    ERC20Mock internal rewardToken;
-    MockStakingPool internal stakingPool;
-    RewardDistributor internal distributor;
+    contract RewardDistributorTest is Test {
+        ERC20Mock internal stakingToken;
+        ERC20Mock internal rewardToken;
+        MockStakingPool internal stakingPool;
+        RewardDistributor internal distributor;
 
-    address internal manager = address(0xA11CE);
-    address internal alice = address(0xB0B);
-    address internal bob = address(0xCAFE);
+        address internal manager = address(0xA11CE);
+        address internal alice = address(0xB0B);
+        address internal bob = address(0xCAFE);
 
-    function setUp() public {
-        stakingToken = new ERC20Mock();
-        rewardToken = new ERC20Mock();
-        stakingPool = new MockStakingPool(stakingToken);
-        distributor = new RewardDistributor(rewardToken, stakingPool, address(this));
+        function setUp() public {
+            stakingToken = new ERC20Mock();
+            rewardToken = new ERC20Mock();
+            stakingPool = new MockStakingPool(stakingToken);
+            distributor = new RewardDistributor(rewardToken, stakingPool, address(this));
 
-        distributor.grantRole(distributor.MANAGER_ROLE(), manager);
+            distributor.grantRole(distributor.MANAGER_ROLE(), manager);
 
-        stakingPool.setShares(alice, 700 ether);
-        stakingPool.setShares(bob, 300 ether);
-        stakingPool.setTotalStaked(1000 ether);
+            stakingPool.setShares(alice, 700 ether);
+            stakingPool.setShares(bob, 300 ether);
+            stakingPool.setTotalStaked(1000 ether);
 
-        rewardToken.mint(manager, 1000 ether);
+            rewardToken.mint(manager, 1000 ether);
+        }
+
+        function testManagerDepositsRealRewardTokenAndUserClaimsIt() public {
+            vm.startPrank(manager);
+            rewardToken.approve(address(distributor), 1000 ether);
+            distributor.notifyRewardAmount(1000 ether);
+            vm.stopPrank();
+
+            assertEq(rewardToken.balanceOf(address(distributor)), 1000 ether);
+            assertEq(distributor.earned(alice), 700 ether);
+            assertEq(distributor.earned(bob), 300 ether);
+
+            vm.prank(alice);
+            distributor.getReward();
+
+            assertEq(rewardToken.balanceOf(alice), 700 ether);
+            assertEq(distributor.earned(alice), 0);
+            assertEq(rewardToken.balanceOf(address(distributor)), 300 ether);
+        }
     }
-
-    function testManagerDepositsRealRewardTokenAndUserClaimsIt() public {
-        vm.startPrank(manager);
-        rewardToken.approve(address(distributor), 1000 ether);
-        distributor.notifyRewardAmount(1000 ether);
-        vm.stopPrank();
-
-        assertEq(rewardToken.balanceOf(address(distributor)), 1000 ether);
-        assertEq(distributor.earned(alice), 700 ether);
-        assertEq(distributor.earned(bob), 300 ether);
-
-        vm.prank(alice);
-        distributor.getReward();
-
-        assertEq(rewardToken.balanceOf(alice), 700 ether);
-        assertEq(distributor.earned(alice), 0);
-        assertEq(rewardToken.balanceOf(address(distributor)), 300 ether);
-    }
-}
